@@ -1,0 +1,193 @@
+-- PHASE 2: SQL queries for the Olist project
+
+-- Lesson 1: look at customer cities and states
+SELECT customer_city, customer_state
+FROM customers
+LIMIT 10;
+
+-- Lesson 2: delivered orders only
+SELECT order_id, order_status
+FROM orders
+WHERE order_status = 'delivered'
+LIMIT 10;
+
+-- Lesson 2: customers from Sao Paulo city
+SELECT customer_city, customer_state
+FROM customers
+WHERE customer_state = 'SP' AND customer_city = 'sao paulo'
+LIMIT 10;
+
+-- Lesson 2: canceled orders only
+SELECT order_id, order_status, order_purchase_timestamp
+FROM orders
+WHERE order_status = 'canceled'
+LIMIT 10;
+
+-- Lesson 3: number of orders in each status
+SELECT order_status, COUNT(*) AS total_orders
+FROM orders
+GROUP BY order_status
+ORDER BY total_orders DESC;
+
+-- Lesson 3: total number of orders
+SELECT COUNT(*) AS total_orders
+FROM orders;
+
+-- Lesson 3: top 5 states by number of customer records (one per order)
+SELECT customer_state, COUNT(*) AS total_customers
+FROM customers
+GROUP BY customer_state
+ORDER BY total_customers DESC
+LIMIT 5;
+
+-- Lesson 3: top 5 states by real unique customers (people)
+SELECT customer_state, COUNT(DISTINCT customer_unique_id) AS unique_customers
+FROM customers
+GROUP BY customer_state
+ORDER BY unique_customers DESC
+LIMIT 5;
+
+-- Lesson 3: top 5 product categories by number of products
+SELECT product_category_name, COUNT(*) AS product_count
+FROM products
+GROUP BY product_category_name
+ORDER BY product_count DESC
+LIMIT 5;
+
+-- Lesson 4: top 5 product categories by revenue
+SELECT p.product_category_name, ROUND(SUM(oi.price), 2) AS revenue
+FROM order_items oi
+JOIN products p ON oi.product_id = p.product_id
+GROUP BY p.product_category_name
+ORDER BY revenue DESC
+LIMIT 5;
+
+-- Lesson 4: top 5 states by delivered orders
+SELECT customers.customer_state, COUNT(*) AS delivered_orders
+FROM orders
+JOIN customers ON orders.customer_id= customers.customer_id
+WHERE orders.order_status = 'delivered' 
+GROUP BY customers.customer_state
+ORDER BY delivered_orders DESC
+LIMIT 5;
+
+-- Lesson 5: average delivery time in days
+SELECT ROUND(AVG(DATEDIFF(order_delivered_customer_date, order_purchase_timestamp)), 1) AS avg_delivery_days
+FROM orders
+WHERE order_status = 'delivered';
+
+-- Lesson 6: number of late delivered orders
+SELECT COUNT(*) AS late_orders
+FROM orders
+WHERE order_status = 'delivered'
+  AND order_delivered_customer_date > order_estimated_delivery_date;
+
+-- Lesson 7: top 5 slowest states by average delivery days
+SELECT customers.customer_state,
+       ROUND(AVG(DATEDIFF(orders.order_delivered_customer_date, orders.order_purchase_timestamp)), 1) AS avg_delivery_days
+FROM orders
+JOIN customers ON orders.customer_id = customers.customer_id
+WHERE orders.order_status = 'delivered'
+GROUP BY customers.customer_state
+ORDER BY avg_delivery_days DESC
+LIMIT 5;
+
+-- Lesson 8: top 5 states by number of late orders
+SELECT customers.customer_state, COUNT(*) AS late_orders
+FROM orders
+JOIN customers ON orders.customer_id = customers.customer_id
+WHERE orders.order_status = 'delivered'
+  AND orders.order_delivered_customer_date > orders.order_estimated_delivery_date
+GROUP BY customers.customer_state
+ORDER BY late_orders DESC
+LIMIT 5;
+
+-- Lesson 9: late-delivery percentage by state (top 5 worst)
+SELECT customers.customer_state,
+       COUNT(*) AS delivered_orders,
+       SUM(CASE WHEN orders.order_delivered_customer_date > orders.order_estimated_delivery_date THEN 1 ELSE 0 END) AS late_orders,
+       ROUND(100 * SUM(CASE WHEN orders.order_delivered_customer_date > orders.order_estimated_delivery_date THEN 1 ELSE 0 END) / COUNT(*), 1) AS late_pct
+FROM orders
+JOIN customers ON orders.customer_id = customers.customer_id
+WHERE orders.order_status = 'delivered'
+GROUP BY customers.customer_state
+ORDER BY late_pct DESC
+LIMIT 5;
+
+-- Lesson 10: late-delivery percentage by state (top 5 worst)
+SELECT customers.customer_state,
+       COUNT(*) AS delivered_orders,
+       SUM(CASE WHEN orders.order_delivered_customer_date > orders.order_estimated_delivery_date THEN 1 ELSE 0 END) AS late_orders,
+       ROUND(100 * SUM(CASE WHEN orders.order_delivered_customer_date > orders.order_estimated_delivery_date THEN 1 ELSE 0 END) / COUNT(*), 1) AS late_pct
+FROM orders
+JOIN customers ON orders.customer_id = customers.customer_id
+WHERE orders.order_status = 'delivered'
+GROUP BY customers.customer_state
+ORDER BY late_pct DESC
+LIMIT 5;
+
+-- Lesson 11: average review score, late vs on-time orders.
+SELECT
+  CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date
+       THEN 'late' ELSE 'on_time' END AS delivery_status,
+  COUNT(*) AS reviews,
+  ROUND(AVG(r.review_score), 2) AS avg_score
+FROM orders o
+JOIN order_reviews r ON o.order_id = r.order_id
+WHERE o.order_status = 'delivered'
+  AND o.order_delivered_customer_date IS NOT NULL
+GROUP BY delivery_status;
+
+
+Late deliveries are strongly associated with worse reviews: on-time orders average 4.29 stars, late orders 2.57, a gap of 1.72 stars. Late orders are only about 8% of deliveries, but they're where most of the dissatisfaction is. Reducing lateness is the first thing to investigate.
+
+-- Lesson 12: review score, late vs on-time, using a CTE
+WITH order_delivery AS (
+  SELECT order_id,
+         CASE WHEN order_delivered_customer_date > order_estimated_delivery_date
+              THEN 'late' ELSE 'on_time' END AS delivery_status
+  FROM orders
+  WHERE order_status = 'delivered'
+    AND order_delivered_customer_date IS NOT NULL
+)
+SELECT delivery_status, COUNT(*) AS orders
+FROM order_delivery
+GROUP BY delivery_status;
+
+-- Lesson 13: rank states by delivered orders using RANK()
+SELECT customers.customer_state,
+       COUNT(*) AS delivered_orders,
+       RANK() OVER (ORDER BY COUNT(*) DESC) AS state_rank
+FROM orders
+JOIN customers ON orders.customer_id = customers.customer_id
+WHERE orders.order_status = 'delivered'
+GROUP BY customers.customer_state
+ORDER BY state_rank
+LIMIT 5;
+
+-- Lesson 14: customers by number of orders placed
+WITH customer_orders AS (
+  SELECT c.customer_unique_id, COUNT(o.order_id) AS orders_count
+  FROM orders o
+  JOIN customers c ON o.customer_id = c.customer_id
+  GROUP BY c.customer_unique_id
+)
+SELECT orders_count, COUNT(*) AS customers
+FROM customer_orders
+GROUP BY orders_count
+ORDER BY orders_count;
+
+-- Lesson 14: share of repeat customers
+WITH customer_orders AS (
+  SELECT c.customer_unique_id, COUNT(o.order_id) AS orders_count
+  FROM orders o
+  JOIN customers c ON o.customer_id = c.customer_id
+  GROUP BY c.customer_unique_id
+)
+SELECT COUNT(*) AS total_customers,
+       SUM(CASE WHEN orders_count > 1 THEN 1 ELSE 0 END) AS repeat_customers,
+       ROUND(100 * SUM(CASE WHEN orders_count > 1 THEN 1 ELSE 0 END) / COUNT(*), 1) AS repeat_pct
+FROM customer_orders;
+
+findings:
+Only 3.1% of Olist customers (2,997 of 96,096) ever bought a second time. About 97% placed a single order, so growth depends almost entirely on acquiring new customers rather than on loyalty.

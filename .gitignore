@@ -1,0 +1,4 @@
+data/
+outputs/olist_clean_orders.csv
+.ipynb_checkpoints/
+__pycache__/
