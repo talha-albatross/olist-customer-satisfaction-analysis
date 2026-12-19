@@ -10,11 +10,13 @@ An end-to-end analytics project on the Olist Brazilian e-commerce dataset (about
 - **Retention is low:** only 3.1% of customers (2,997 of 96,096) bought twice. A late first order lowers the repeat rate slightly (2.70% vs 3.24%).
 - **Growth stalled in 2018:** monthly revenue and new customers both flattened after early 2018.
 - **Pitfall avoided:** joining order_items to order_payments directly overstated revenue by about 27%.
+- **Delivery got worse in 2018:** the late rate rose from 6.5% of delivered orders in 2017 to 9.2% in 2018 (Excel PivotTable, states with 300+ orders). Cause not tested.
 
 Full findings and recommendations: [`outputs/findings.md`](outputs/findings.md). One-page summary: [`outputs/memo.md`](outputs/memo.md).
 
+
 ## Tools
-MySQL (joins, CTEs, window functions) | Python (pandas, matplotlib, scipy) | Tableau Public | Git
+MySQL (joins, CTEs, window functions) | Python (pandas, matplotlib, scipy) | Excel (formulas, PivotTables, slicer, charts) | Tableau Public | Git
 
 ## Project structure
 | Folder | Contents |
@@ -23,6 +25,7 @@ MySQL (joins, CTEs, window functions) | Python (pandas, matplotlib, scipy) | Tab
 | `NOTEBOOKS/` | `01_cleaning`, `02_exploration`, `03_statistics` |
 | `outputs/` | Clean analysis table, findings, memo |
 | `load_data.py` | Loads the nine CSV files into MySQL |
+| `outputs/Olist_Excel_Analysis.xlsx` | Excel workbook: KPI formulas, late-rate PivotTable with year slicer, monthly revenue chart |
 
 ## Process
 1. **Load:** nine CSVs into MySQL with a Python script.
